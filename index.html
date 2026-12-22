@@ -71,10 +71,16 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fr=d=>new Date(d+"T12:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
 /* Programme de départ, à remplir : [{name:"Séance A",exercises:[["Exercice",3,"10"]]}] */
-const SEED_PLANS=[];
-const blank=()=>({v:1,saved:0,lastBackup:0,name:"",goal:"Fessiers, tonus, hypertrophie, force, perte de poids",pains:"",progName:"Programme 1",archive:[],pdays:[],clog:{},rest:90,plans:[],logs:[],weights:[],journal:[],active:null});
+const SEED_PLANS=[{"name": "Séance 1", "exercises": [["Hip thrust", 3, "8"], ["Leg press", 3, "10"], ["Abdos", 3, "20"], ["Step up", 3, "15"], ["Cardio escalier", 1, "10 min", "Niveau 11"]]}, {"name": "Séance 2", "exercises": [["Traction assistée", 3, "8"], ["Curl incliné haltères", 3, "10"], ["Corde", 3, "12"], ["Tirage vertical", 3, "10"], ["Abdos", 3, "20"], ["Cardio", 1, "30 min", "Niveau 11"]]}, {"name": "Séance 3", "exercises": [["Hip thrust", 3, "8"], ["Press incliné", 3, "10"], ["Kick back", 3, "15"], ["Abduction", 2, "20"], ["Leg curl", 3, "10"], ["Exo ado (à préciser)", 3, "20"], ["Exo abdo", 3, "", "Séries et reps à préciser"], ["Gainage", 1, "8 min"], ["Press unilatérale", 3, "", "Séries et reps à préciser"]]}, {"name": "Séance 4", "exercises": [["Corde", 3, "10"], ["Tirage vertical", 3, "10"], ["Tirage horizontal", 3, "10"], ["Curl incliné haltères", 3, "10"], ["Abdos", 3, "20"], ["Gainage", 1, ""]]}];
+const blank=()=>({v:1,saved:0,lastBackup:0,name:"",goal:"Fessiers, tonus, hypertrophie, force, perte de poids",pains:"",progName:"Programme de Zoé",archive:[],pdays:[],clog:{},rest:90,plans:[],logs:[],weights:[],journal:[],active:null});
 let loaded=false,S=blank(),tab="home",edit=null,openPlan=null;
 
+function applySeed(){
+  if(S.seeded||!SEED_PLANS.length)return;
+  const sp=SEED_PLANS.map(p=>({id:uid(),name:p.name,exercises:p.exercises.map(x=>({id:uid(),name:x[0],sets:x[1],reps:x[2],note:x[3]||"",kg:""}))}));
+  if(!S.plans.length){S.plans=sp;S.progName="Programme de Zoé"}else S.archive.push({name:"Programme de Zoé",plans:sp});
+  S.seeded=1;
+}
 /* ---------- Sauvegarde : localStorage + IndexedDB, à chaque modification ---------- */
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore("s");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 async function idbPut(v){try{const d=await idb();d.transaction("s","readwrite").objectStore("s").put(v,KEY)}catch(e){}}
@@ -83,13 +89,14 @@ function save(){if(!loaded&&!S.saved&&localStorage.getItem(KEY))return;S.saved=D
 async function load(){
   let a=null;
   try{a=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
-  if(a)S=Object.assign(blank(),a);else S.plans=SEED_PLANS.map(p=>({id:uid(),name:p.name,exercises:p.exercises.map(x=>({id:uid(),name:x[0],sets:x[1],reps:x[2],note:x[3]||""}))}));
+  if(a)S=Object.assign(blank(),a);
+  applySeed();
   render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   // la copie IndexedDB sert de secours si localStorage a été vidé ; elle ne bloque jamais l'affichage
   let b=null;
   try{b=JSON.parse(await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),2500))])||"null")}catch(e){}
-  if(b&&b.saved>(S.saved||0)&&!(S.active&&!b.active&&b.saved-S.saved<1)){S=Object.assign(blank(),b);render()}
+  if(b&&b.saved>(S.saved||0)&&!(S.active&&!b.active&&b.saved-S.saved<1)){S=Object.assign(blank(),b);applySeed();render()}
   loaded=true;save();
 }
 addEventListener("pagehide",save);document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
@@ -128,7 +135,7 @@ const lastOf=name=>{for(let i=S.logs.length-1;i>=0;i--){const e=S.logs[i].entrie
 function startPlan(p){
   S.active={id:uid(),planId:p.id,name:p.name,date:today(),entries:p.exercises.map(x=>{
     const l=lastOf(x.name);const n=+x.sets||3;
-    return{name:x.name,note:x.note||"",target:x.reps||"",sets:Array.from({length:n},(_,i)=>({kg:l&&l.sets[i]?l.sets[i].kg:(l&&l.sets.length?l.sets[l.sets.length-1].kg:""),reps:"",done:false}))}})};
+    return{name:x.name,note:x.note||"",target:x.reps||"",sets:Array.from({length:n},(_,i)=>({kg:l&&l.sets[i]?l.sets[i].kg:(l&&l.sets.length?l.sets[l.sets.length-1].kg:(x.kg||"")),reps:"",done:false}))}})};
   save();tab="session";render();
 }
 function parsePaste(t){
@@ -143,8 +150,8 @@ Mon objectif : fessiers, tonus, hypertrophie, force, perte de poids. Mon niveau 
 function importProg(t){
   try{t=t.replace(/```(json)?/g,"").trim();const d=JSON.parse(t);
     if(!Array.isArray(d.seances)||!d.seances.length)throw 0;
-    const plans=d.seances.map(s=>{if(!s.nom||!Array.isArray(s.exercices))throw 0;return{id:uid(),name:String(s.nom),exercises:s.exercices.map(x=>{if(!x.nom)throw 0;return{id:uid(),name:String(x.nom),sets:+x.series||3,reps:String(x.reps||""),note:String(x.note||"")}})}});
-    if(S.plans.length)S.archive.push({name:S.progName,plans:S.plans});
+    const plans=d.seances.map(s=>{if(!s.nom||!Array.isArray(s.exercices))throw 0;return{id:uid(),name:String(s.nom),exercises:s.exercices.map(x=>{if(!x.nom)throw 0;return{id:uid(),name:String(x.nom),sets:+x.series||3,reps:String(x.reps||""),note:String(x.note||""),kg:x.kg!=null?String(x.kg):""}})}});
+    if(S.plans.length&&String(d.programme||"")!==S.progName)S.archive.push({name:S.progName,plans:S.plans});
     S.progName=String(d.programme||"Nouveau programme");S.plans=plans;S.archive=S.archive.slice(-5);return null;
   }catch(e){return "Le texte n'est pas un programme valide. Redemande à ChatGPT de répondre uniquement par le bloc JSON."}
 }
