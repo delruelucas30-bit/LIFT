@@ -71,13 +71,18 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fr=d=>new Date(d+"T12:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
 /* Programme de départ, à remplir : [{name:"Séance A",exercises:[["Exercice",3,"10"]]}] */
-const SEED_PLANS=[{"name": "Séance 1", "exercises": [["Hip thrust", 3, "8"], ["Leg press", 3, "10"], ["Abdos", 3, "20"], ["Step up", 3, "15"], ["Cardio escalier", 1, "10 min", "Niveau 11"]]}, {"name": "Séance 2", "exercises": [["Traction assistée", 3, "8"], ["Curl incliné haltères", 3, "10"], ["Corde", 3, "12"], ["Tirage vertical", 3, "10"], ["Abdos", 3, "20"], ["Cardio", 1, "30 min", "Niveau 11"]]}, {"name": "Séance 3", "exercises": [["Hip thrust", 3, "8"], ["Press incliné", 3, "10"], ["Kick back", 3, "15"], ["Abduction", 2, "20"], ["Leg curl", 3, "10"], ["Exo ado (à préciser)", 3, "20"], ["Exo abdo", 3, "", "Séries et reps à préciser"], ["Gainage", 1, "8 min"], ["Press unilatérale", 3, "", "Séries et reps à préciser"]]}, {"name": "Séance 4", "exercises": [["Corde", 3, "10"], ["Tirage vertical", 3, "10"], ["Tirage horizontal", 3, "10"], ["Curl incliné haltères", 3, "10"], ["Abdos", 3, "20"], ["Gainage", 1, ""]]}];
+const SEED_PLANS=[{"name": "Séance 1", "exercises": [["Hip thrust", 3, "8", "", "25"], ["Leg press", 3, "10", "", "45"], ["Abdos", 3, "20", "", "23"], ["Step up", 3, "15", "", "6.8"], ["Cardio escalier", 1, "10 min", "Niveau 11", ""]]}, {"name": "Séance 2", "exercises": [["Traction assistée", 3, "8", "", "6.3"], ["Curl incliné haltères", 3, "10", "", "6"], ["Corde", 3, "12", "", ""], ["Tirage vertical", 3, "10", "", "27.3"], ["Abdos", 3, "20", "", ""], ["Cardio", 1, "30 min", "Niveau 11", ""]]}, {"name": "Séance 3", "exercises": [["Hip thrust", 3, "8", "", "25"], ["Press incliné", 3, "10", "", ""], ["Kick back", 3, "15", "", ""], ["Abduction", 2, "20", "", ""], ["Leg curl", 3, "10", "", ""], ["Exo ado (à préciser)", 3, "20", "", ""], ["Exo abdo", 3, "", "Séries et reps à préciser", ""], ["Gainage", 1, "8 min", "", ""], ["Press unilatérale", 3, "", "Séries et reps à préciser", ""]]}, {"name": "Séance 4", "exercises": [["Corde", 3, "10", "", "24.6"], ["Tirage vertical", 3, "10", "", "29.6"], ["Tirage horizontal", 3, "10", "", "18"], ["Curl incliné haltères", 3, "10", "", "6"], ["Abdos", 3, "20", "", "27"], ["Gainage", 1, "", "", ""]]}];
 const blank=()=>({v:1,saved:0,lastBackup:0,name:"",goal:"Fessiers, tonus, hypertrophie, force, perte de poids",pains:"",progName:"Programme de Zoé",archive:[],pdays:[],clog:{},rest:90,plans:[],logs:[],weights:[],journal:[],active:null});
 let loaded=false,S=blank(),tab="home",edit=null,openPlan=null;
 
 function applySeed(){
-  if(S.seeded||!SEED_PLANS.length)return;
-  const sp=SEED_PLANS.map(p=>({id:uid(),name:p.name,exercises:p.exercises.map(x=>({id:uid(),name:x[0],sets:x[1],reps:x[2],note:x[3]||"",kg:""}))}));
+  if(S.seeded&&!S.seedKg){ // charges de travail ajoutées après coup : ne remplit que les cases vides
+    const all=[...S.plans,...S.archive.flatMap(a=>a.plans)];
+    all.forEach(pl=>{const sp=SEED_PLANS.find(q=>q.name===pl.name);if(sp&&pl.exercises)pl.exercises.forEach(ex=>{const m=sp.exercises.find(x=>x[0]===ex.name);if(m&&m[4]&&!ex.kg)ex.kg=m[4]})});
+    S.seedKg=1;
+  }
+  if(S.seeded||!SEED_PLANS.length)return;S.seedKg=1;
+  const sp=SEED_PLANS.map(p=>({id:uid(),name:p.name,exercises:p.exercises.map(x=>({id:uid(),name:x[0],sets:x[1],reps:x[2],note:x[3]||"",kg:x[4]||""}))}));
   if(!S.plans.length){S.plans=sp;S.progName="Programme de Zoé"}else S.archive.push({name:"Programme de Zoé",plans:sp});
   S.seeded=1;
 }
